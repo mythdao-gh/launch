@@ -3,7 +3,7 @@
 // test relayer fills via anvil_setBalance), then deploys the markets stack
 // on B. Funding provenance: "bridge".
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync as writeFileSyncSync, existsSync, rmSync } from "node:fs";
 import { JsonRpcProvider, Wallet, ContractFactory, Interface } from "ethers";
 import { runLaunch } from "../src/launch.js";
 import { loadSigner } from "../src/signer.js";
@@ -21,6 +21,21 @@ const anvils = [
   spawn("anvil", ["--port", String(PORT_A), "--silent"], { stdio: "ignore" }),
   spawn("anvil", ["--port", String(PORT_B), "--silent"], { stdio: "ignore" }),
 ];
+
+// The launch writes into the tracked markets tree (the e2e spec plus
+// launch/launch-31337.json, site/ipfs.json and site/public/config.json).
+// Snapshot them at start so the suite leaves no working-tree dirt behind.
+const MARKETS_ROOT = new URL("../../markets", import.meta.url).pathname;
+const MARKETS_TOUCHED = ["launch.spec.e2e.json", "launch/launch-31337.json", "site/ipfs.json", "site/public/config.json"]
+  .map((f) => `${MARKETS_ROOT}/${f}`);
+
+const MARKETS_SNAP = new Map(MARKETS_TOUCHED.map((f) => [f, existsSync(f) ? readFileSync(f, "utf8") : null]));
+function restoreMarkets() {
+  for (const [f, before] of MARKETS_SNAP) {
+    if (before === null) { try { rmSync(f, { force: true }); } catch {} }
+    else writeFileSyncSync(f, before);
+  }
+}
 
 async function main() {
   for (const rpc of [RPC_A, RPC_B]) {
@@ -63,7 +78,7 @@ async function main() {
     const spec = JSON.parse(readFileSync(new URL("../../markets/launch.spec.json", import.meta.url), "utf8"));
     spec.funding = { mode: "crosschain", sourceChain: 31337, sourceRpc: RPC_A, bridge: bridgeAddr, amount: "1000000000000000000" };
     // paths in the spec are markets-relative; run from markets/
-    const marketsRoot = new URL("../../markets", import.meta.url).pathname;
+    const marketsRoot = MARKETS_ROOT;
     const { writeFileSync } = await import("node:fs");
     const specPath = `${marketsRoot}/launch.spec.e2e.json`;
     writeFileSync(specPath, JSON.stringify(spec));
@@ -88,6 +103,7 @@ async function main() {
     console.log("P-5 e2e: PASS (bridge-funded launch on chain B)");
   } finally {
     clearInterval(relayer);
+    restoreMarkets();
   }
 }
 
