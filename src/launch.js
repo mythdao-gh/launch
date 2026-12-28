@@ -64,7 +64,14 @@ export async function runLaunch(specPath, opts) {
   // 1.5 pre-deploy mocks on local chains (params named by the spec)
   for (const pre of spec.preDeploy ?? []) {
     if (params[pre.name]) continue; // explicit param wins
-    const art = JSON.parse(readFileSync(path.join(specDir, pre.artifact), "utf8"));
+    const artPath = path.join(specDir, pre.artifact);
+    if (!existsSync(artPath)) {
+      throw new Error(
+        `missing build artifact ${artPath} — run \`forge build\` in that project first ` +
+        `(out/ is gitignored build output, so a fresh clone has no artifacts)`,
+      );
+    }
+    const art = JSON.parse(readFileSync(artPath, "utf8"));
     const f = new ContractFactory(art.abi, art.bytecode.object, wallet);
     const c = await f.deploy(...(pre.args ?? []));
     await c.waitForDeployment();
