@@ -60,10 +60,10 @@ async function main() {
     // launch on chain B, funded by bridging from chain A
     process.env.DEPLOY_MNEMONIC = "test test test test test test test test test test test junk";
     const { wallet } = await loadSigner({ accountIndex: 0 });
-    const spec = JSON.parse(readFileSync(new URL("../../../markets/launch.spec.json", import.meta.url), "utf8"));
+    const spec = JSON.parse(readFileSync(new URL("../../markets/launch.spec.json", import.meta.url), "utf8"));
     spec.funding = { mode: "crosschain", sourceChain: 31337, sourceRpc: RPC_A, bridge: bridgeAddr, amount: "1000000000000000000" };
     // paths in the spec are markets-relative; run from markets/
-    const marketsRoot = new URL("../../../markets", import.meta.url).pathname;
+    const marketsRoot = new URL("../../markets", import.meta.url).pathname;
     const { writeFileSync } = await import("node:fs");
     const specPath = `${marketsRoot}/launch.spec.e2e.json`;
     writeFileSync(specPath, JSON.stringify(spec));
